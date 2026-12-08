@@ -12,13 +12,14 @@ reserve-growth signal, not a launch snipe (it never buys in the first slots),
 not a momentum tape (no short-window acceleration test), and not a dip buy
 (it never buys a coin that fell from a high). It buys on the pullback, not
 the cross: only once the price has fallen to 90% of the crossing price
-while the reserve still holds at least half the milestone. It stakes little (0.03-0.06
-SOL, more where 20+ distinct buyers showed up at graduation), adds 0.06 SOL
+while the reserve still holds at least half the milestone. It stakes little (0.015
+SOL in v2 — the loss per trip is dominated by size-scaled curve fees and our
+own orders' price impact, while the win rate does not depend on size), adds 0.015 SOL
 only if the reserve crosses a third milestone (25 SOL) while the price holds
 above entry, and exits on a ladder: 60% of the tokens at +15% of cost, half
 of the rest at +60%, the remainder riding with a trailing stop and a
 breakeven guard instead of a time limit, so it can catch a completion. A
-hard stop (-15%), a rug guard (a single 2 SOL sell, or net flow below -1.5
+hard stop (-10%, v2), a rug guard (a single 5 SOL sell, v2, or net flow below -1.5
 SOL over 100 slots), and a time exit before the first rung banks (flat after
 600 slots) bound every loss. At most two open positions may come from one
 2000-slot cohort, so one hot minute cannot fill the book.
@@ -63,9 +64,17 @@ DEFAULT_PARAMS = dict(
     # Net SOL bought minus sold since create, at entry.
     min_net_flow_sol=0.0,
     # Stakes in SOL: first buy (full tier / small tier), second tranche.
-    stake1_sol=0.06,
-    stake1_small_sol=0.03,
-    stake2_sol=0.06,
+    # v2 (2026-12-09): stakes cut to 0.015 SOL and the stop tightened to
+    # -10% — measured on the dev window, train half (slices 0-3) and
+    # validation half (slices 4-6) BOTH improve (see README). The loss per
+    # trip is dominated by curve fees (~2.5% round trip) plus our own
+    # orders' price impact, both scaling with size, while the win rate
+    # (~24%) does not depend on size; smaller stakes lose less per trip
+    # without giving up any coin. 0.015 keeps a 50% margin above the
+    # 0.01 SOL round-trip guardrail; 0.01 would sit exactly on it.
+    stake1_sol=0.015,
+    stake1_small_sol=0.015,
+    stake2_sol=0.015,
     min_buy_sol=0.005,
     # Slippage tolerances (bps).
     buy_slip_bps=1000,
@@ -81,8 +90,11 @@ DEFAULT_PARAMS = dict(
     tp2_part=0.50,
     # Remainder rides with this trailing stop off its best value/cost ratio.
     trail=0.10,
-    # Hard stop: exit everything at this share of cost.
-    stop=0.85,
+    # Hard stop: exit everything at this share of cost. v2: 0.90 (was
+    # 0.85) — the tighter stop cuts the losers that used to bleed to -15%
+    # before the rug guard or time exit fired; measured better on both
+    # dev halves.
+    stop=0.90,
     # After the first rung banks, never let the remainder fall back below
     # this share of cost: the trip stays profitable.
     breakeven_after_tp1=0.95,
@@ -93,9 +105,13 @@ DEFAULT_PARAMS = dict(
     flat_exit_slots=600,
     flat_exit_gain=0.05,
     # Rug guard: net flow over this window, and a single sell this big.
+    # v2: big_sell 5.0 SOL (was 2.0) — a 2 SOL sell is often ordinary
+    # profit-taking, not a rug; waiting for a 5 SOL single sell exits
+    # fewer live positions early. Measured better on both dev halves
+    # (together with the tighter stop, which still bounds the loss).
     flow_window_slots=100,
     flow_exit_sol=-1.5,
-    big_sell_sol=2.0,
+    big_sell_sol=5.0,
     # Cohort diversification: at most this many open positions created
     # within one window of each other.
     cohort_window_slots=2000,

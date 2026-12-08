@@ -40,10 +40,12 @@ reserve still holding half the milestone) and banks early: 60% of the
 tokens at +15% of cost, half of the rest at +60%,
 and the remainder rides with a trailing stop (-10% off its best
 value/cost ratio) and a breakeven guard, with no time limit, so it can
-catch a completion. A hard stop (-15%), a rug guard (a single 2 SOL sell,
+catch a completion. A hard stop (-10%), a rug guard (a single 5 SOL sell,
 or net flow below -1.5 SOL over 100 slots), and a time exit before the
 first rung banks (flat after 600 slots) bound every loss. Stakes are
-0.03–0.06 SOL (more where 20+ buyers showed up), plus 0.06 SOL more if
+0.015 SOL flat (v2 — the loss per trip is dominated by size-scaled curve
+fees and our own orders' price impact, while the win rate does not depend
+on size), plus 0.015 SOL more if
 the reserve crosses 25 SOL while the price holds above entry. At most two
 open positions may come from one 2000-slot cohort, so one hot minute
 cannot fill the book.
@@ -95,3 +97,35 @@ For comparison on the same window, no failed draws: the kit's momentum
 pilot -9.39 SOL (95% drawdown), reversion +0.87 SOL, sniper -0.49 SOL.
 The dev window punishes holding; this bot is built to lose little while
 keeping the remainder exposed to the few coins that run.
+
+## v2 resubmission (2026-12-09) — smaller stakes, tighter stop, looser rug guard
+
+Changes vs the shipped v1, all chosen by a coordinate sweep measured on a
+train/validate split of the dev window (slices 0–3 vs 4–6) and kept only
+when BOTH halves improved: stakes 0.015 SOL flat (was 0.06 full / 0.03
+small tier, second tranche 0.015, was 0.06), hard stop -10% (was -15%),
+rug guard single-sell 5 SOL (was 2 SOL). Why smaller stakes win: the loss
+per trip is dominated by curve fees (~2.5% round trip) plus our own
+orders' price impact, both scaling with size, while the win rate (~24%)
+does not depend on size — so smaller stakes lose less per trip without
+giving up any coin (coin count unchanged: 172–175). 0.015 SOL keeps a 50%
+margin above the 0.01 SOL round-trip guardrail; a 0.01 SOL stake would sit
+exactly on it. The tighter stop cuts losers that used to bleed to -15%;
+the looser rug guard stops exiting on ordinary 2–5 SOL profit-taking.
+
+Measured the same way as v1 (Python port of the kit's replay engine, four
+failed-tx draws, full 24h dev window): mean net **-0.078 SOL** (worst
+-0.088, best -0.072), 172–175 coins, 32–35 wins of ~174 trips, max
+drawdown 0.9% — against v1's -0.272 SOL mean and 2.8% drawdown, a 71%
+smaller loss. Per-6h-slice (no failed draws): -0.003, -0.014, -0.004,
+-0.008, -0.010, -0.003, -0.013 SOL (mean -0.008, was -0.031) — every slice
+better, worst slice -0.014 (was -0.079). Honest limit: no 6h slice is
+profitable yet, so the final window (unseen 6h) stays a lottery ticket on
+a completion; v2 only buys a cheaper ticket. Ideas that did NOT help and
+were dropped: deeper/shallower pullbacks, bigger stakes, reversion-style
+dip entries (small-size port: -0.091 SOL/slice mean, 1/7 slices positive),
+re-entry after exit, removing the rug guard, looser trailing stops, and
+quality filters that cut the coin count below the 20-coin guardrail
+(max runup 0.30, graduation at 20 SOL — better PnL per coin but only
+~6–8 coins per 6h slice, which risks failing the minimum-coins bar on the
+final window).
